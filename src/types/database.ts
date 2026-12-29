@@ -131,6 +131,20 @@ export type WeightLog = {
   created_at: string;
 };
 
+export type WellnessLog = {
+  id: string;
+  athlete_id: string;
+  date: string;
+  sleep_hours: number | null;
+  sleep_quality: number;
+  energy: number;
+  soreness: number;
+  stress: number;
+  mood: number;
+  nutrition: number;
+  created_at: string;
+};
+
 export type ProtocolLibraryCategory = "echauffement" | "mobilite" | "renfo";
 
 export type ProtocolLibraryItem = {
@@ -209,6 +223,7 @@ export type Database = {
       protocol_exercises: TableDef<ProtocolExercise>;
       weight_logs: TableDef<WeightLog>;
       protocol_library: TableDef<ProtocolLibraryItem>;
+      wellness_logs: TableDef<WellnessLog>;
     };
     Views: {
       athlete_records: {

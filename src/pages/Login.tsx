@@ -45,7 +45,8 @@ export default function Login() {
       <div className="w-full max-w-sm bg-white rounded-2xl shadow-md p-8">
         <div className="text-center mb-6">
           <div className="text-4xl mb-2">🐬</div>
-          <h1 className="text-xl font-bold text-toec-green-dark">Dauphins du TOEC</h1>
+          <h1 className="text-xl font-bold text-toec-green-dark">SwimPulse</h1>
+          <p className="text-sm text-gray-500">Dauphins du TOEC</p>
         </div>
 
         {mode === "login" ? (

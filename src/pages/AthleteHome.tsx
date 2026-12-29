@@ -4,13 +4,11 @@ import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
 import { calcAge } from "../lib/age";
 import { addDays, toISODate } from "../lib/dates";
-import { formatValue, unitForCategory } from "../lib/units";
-import type { Athlete, Exercise } from "../types/database";
-import type { AthleteTagRow, RecordRow, PerformancePoint } from "../types/views";
-import PerfChart from "../components/dashboard/PerfChart";
-import AddPerfModal from "../components/dashboard/AddPerfModal";
+import type { Athlete } from "../types/database";
+import type { AthleteTagRow } from "../types/views";
 import AthleteSessionList, { type SessionWithWarmup } from "../components/athlete/AthleteSessionList";
 import WeightTracker from "../components/athlete/WeightTracker";
+import WeeklyResponseRate from "../components/WeeklyResponseRate";
 
 const tagStyles: Record<string, string> = {
   fort: "bg-green-100 text-green-800",
@@ -33,12 +31,8 @@ export default function AthleteHome() {
   const [athlete, setAthlete] = useState<Athlete | null>(null);
   const [groupBadges, setGroupBadges] = useState<{ id: string; name: string; color: string }[]>([]);
   const [tags, setTags] = useState<AthleteTagRow[]>([]);
-  const [records, setRecords] = useState<RecordRow[]>([]);
-  const [exercises, setExercises] = useState<Exercise[]>([]);
-  const [selectedExerciseId, setSelectedExerciseId] = useState("");
-  const [perfPoints, setPerfPoints] = useState<PerformancePoint[]>([]);
   const [upcoming, setUpcoming] = useState<SessionWithWarmup[]>([]);
-  const [addPerfOpen, setAddPerfOpen] = useState(false);
+  const [wellnessDoneToday, setWellnessDoneToday] = useState(true);
 
   async function loadAll() {
     const { data: athleteData } = await supabase.from("athletes").select("*").eq("id", athleteId).single();
@@ -59,16 +53,13 @@ export default function AthleteHome() {
       .eq("athlete_id", athleteId);
     setTags((tagsData as AthleteTagRow[]) ?? []);
 
-    const { data: recordsData } = await supabase
-      .from("athlete_records")
-      .select("exercise_id, record_kg, exercise:exercises(name, category, is_record)")
-      .eq("athlete_id", athleteId);
-    setRecords(((recordsData as unknown as RecordRow[]) ?? []).filter((r) => r.exercise?.is_record));
-
-    const { data: exercisesData } = await supabase.from("exercises").select("*").eq("is_record", true).order("name");
-    const exList = (exercisesData as Exercise[]) ?? [];
-    setExercises(exList);
-    if (exList.length > 0) setSelectedExerciseId((prev) => prev || exList[0].id);
+    const { data: wellnessData } = await supabase
+      .from("wellness_logs")
+      .select("id")
+      .eq("athlete_id", athleteId)
+      .eq("date", toISODate(new Date()))
+      .maybeSingle();
+    setWellnessDoneToday(!!wellnessData);
 
     if (groupsList.length > 0) {
       const groupIds = groupsList.map((g) => g.id);
@@ -89,22 +80,10 @@ export default function AthleteHome() {
     loadAll();
   }, [athleteId]);
 
-  useEffect(() => {
-    if (!selectedExerciseId) return;
-    supabase
-      .from("performances")
-      .select("id, value_kg, date")
-      .eq("athlete_id", athleteId)
-      .eq("exercise_id", selectedExerciseId)
-      .then(({ data }) => setPerfPoints((data as PerformancePoint[]) ?? []));
-  }, [selectedExerciseId, athleteId]);
-
   const age = calcAge(athlete?.birth_date ?? null);
-  const selectedRecord = records.find((r) => r.exercise_id === selectedExerciseId);
-  const selectedExercise = exercises.find((ex) => ex.id === selectedExerciseId);
-  const selectedUnit = unitForCategory(selectedExercise?.category ?? "musculation");
   const todayIso = toISODate(new Date());
   const todaySession = upcoming.find((s) => s.date === todayIso);
+  const isWellnessDay = new Date().getDay() !== 0; // pas de rappel le dimanche
 
   return (
     <div className="flex flex-col gap-4 pb-6">
@@ -118,6 +97,16 @@ export default function AthleteHome() {
           ))}
         </div>
       </div>
+
+      {isWellnessDay && !wellnessDoneToday && (
+        <Link
+          to="/wellness"
+          className="bg-orange-50 border border-orange-200 text-orange-800 rounded-2xl shadow-sm p-4 flex items-center justify-between gap-2 hover:bg-orange-100 transition-colors"
+        >
+          <span className="text-sm font-medium">📝 N'oublie pas de remplir ton wellness du matin</span>
+          <span className="text-sm font-semibold shrink-0">→</span>
+        </Link>
+      )}
 
       <div className="bg-toec-green text-white rounded-2xl shadow-sm p-5">
         <div className="text-xs font-medium uppercase tracking-wide opacity-80 mb-1">Aujourd'hui</div>
@@ -171,19 +160,7 @@ export default function AthleteHome() {
       <WeightTracker athleteId={athleteId} />
 
       <div className="bg-white rounded-2xl shadow-sm p-5">
-        <h2 className="text-sm font-semibold text-gray-700 mb-2">Records</h2>
-        {records.length === 0 ? (
-          <p className="text-sm text-gray-400">Aucun record enregistré.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {records.map((r) => (
-              <div key={r.exercise_id} className="bg-toec-green-light text-toec-green-dark rounded-lg px-3 py-1.5 text-sm">
-                <span className="font-medium">{r.exercise.name}</span> —{" "}
-                {formatValue(r.record_kg, unitForCategory(r.exercise.category))}
-              </div>
-            ))}
-          </div>
-        )}
+        <WeeklyResponseRate athleteId={athleteId} groupIds={groupBadges.map((g) => g.id)} />
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm p-5 flex flex-col gap-3">
@@ -206,45 +183,6 @@ export default function AthleteHome() {
 
       <div className="bg-white rounded-2xl shadow-sm p-5">
         <div className="flex items-center justify-between mb-2">
-          <h2 className="text-sm font-semibold text-gray-700">Mes performances</h2>
-          {exercises.length > 0 && (
-            <button
-              onClick={() => setAddPerfOpen(true)}
-              className="text-sm bg-toec-green hover:bg-toec-green-dark text-white rounded-lg px-3 py-1.5 font-medium"
-            >
-              + Ajouter
-            </button>
-          )}
-        </div>
-        {exercises.length === 0 ? (
-          <p className="text-sm text-gray-400">
-            Ton coach n'a pas encore activé d'exercice à suivre comme record.
-          </p>
-        ) : (
-          <>
-            <select
-              value={selectedExerciseId}
-              onChange={(e) => setSelectedExerciseId(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-1.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-toec-green"
-            >
-              {exercises.map((ex) => (
-                <option key={ex.id} value={ex.id}>
-                  {ex.name}
-                </option>
-              ))}
-            </select>
-            {selectedRecord && (
-              <p className="text-sm text-toec-green-dark font-medium mb-2">
-                Record actuel : {formatValue(selectedRecord.record_kg, selectedUnit)}
-              </p>
-            )}
-            <PerfChart points={perfPoints} unit={selectedUnit} />
-          </>
-        )}
-      </div>
-
-      <div className="bg-white rounded-2xl shadow-sm p-5">
-        <div className="flex items-center justify-between mb-2">
           <h2 className="text-sm font-semibold text-gray-700">Mes séances récentes</h2>
           <Link to="/mon-historique" className="text-sm text-toec-green-dark hover:underline">
             Tout l'historique →
@@ -253,18 +191,6 @@ export default function AthleteHome() {
         <p className="text-xs text-gray-400 -mt-1 mb-2">Les 7 derniers jours et les séances à venir.</p>
         <AthleteSessionList athleteId={athleteId} sessions={upcoming} onLogged={loadAll} />
       </div>
-
-      {addPerfOpen && exercises.length > 0 && (
-        <AddPerfModal
-          athleteId={athleteId}
-          exercises={exercises}
-          onClose={() => setAddPerfOpen(false)}
-          onSaved={() => {
-            setAddPerfOpen(false);
-            loadAll();
-          }}
-        />
-      )}
     </div>
   );
 }

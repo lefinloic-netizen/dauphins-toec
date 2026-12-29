@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
+import { readLocalStorage, writeLocalStorage, clearLocalStorage } from "../../lib/draftStorage";
 import Modal from "../Modal";
 import type { ProtocolLibraryCategory, ProtocolLibraryItem } from "../../types/database";
 
@@ -27,12 +28,19 @@ function emptyForm(): FormState {
   return { title: "", category: "echauffement", zone: "", description: "", video_url: "" };
 }
 
+function draftKeyFor(editingId: string | null) {
+  return `toec:protocol-library-draft:${editingId ?? "new"}`;
+}
+
 export default function ProtocolLibrarySection() {
   const [items, setItems] = useState<ProtocolLibraryItem[]>([]);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<ProtocolLibraryCategory | "all">("all");
-  const [addOpen, setAddOpen] = useState(false);
-  const [form, setForm] = useState<FormState>(emptyForm());
+  const [addOpen, setAddOpen] = useState(() => {
+    const draft = readLocalStorage<FormState>(draftKeyFor(null));
+    return !!draft?.title;
+  });
+  const [form, setForm] = useState<FormState>(() => readLocalStorage<FormState>(draftKeyFor(null)) ?? emptyForm());
   const [editingItem, setEditingItem] = useState<ProtocolLibraryItem | null>(null);
 
   async function load() {
@@ -43,6 +51,11 @@ export default function ProtocolLibrarySection() {
   useEffect(() => {
     load();
   }, []);
+
+  useEffect(() => {
+    if (!addOpen && !editingItem) return;
+    writeLocalStorage(draftKeyFor(editingItem?.id ?? null), form);
+  }, [form, addOpen, editingItem]);
 
   const filtered = items.filter((it) => {
     const matchesCategory = categoryFilter === "all" || it.category === categoryFilter;
@@ -60,6 +73,7 @@ export default function ProtocolLibrarySection() {
       description: form.description || null,
       video_url: form.video_url || null,
     });
+    clearLocalStorage(draftKeyFor(null));
     setForm(emptyForm());
     setAddOpen(false);
     load();
@@ -72,14 +86,16 @@ export default function ProtocolLibrarySection() {
   }
 
   function openEdit(item: ProtocolLibraryItem) {
-    setEditingItem(item);
-    setForm({
+    const baseForm: FormState = {
       title: item.title,
       category: item.category,
       zone: item.zone ?? "",
       description: item.description ?? "",
       video_url: item.video_url ?? "",
-    });
+    };
+    const draft = readLocalStorage<FormState>(draftKeyFor(item.id));
+    setForm(draft ?? baseForm);
+    setEditingItem(item);
   }
 
   async function saveEdit() {
@@ -94,6 +110,7 @@ export default function ProtocolLibrarySection() {
         video_url: form.video_url || null,
       })
       .eq("id", editingItem.id);
+    clearLocalStorage(draftKeyFor(editingItem.id));
     setEditingItem(null);
     load();
   }
@@ -163,7 +180,7 @@ export default function ProtocolLibrarySection() {
         <h2 className="font-semibold text-gray-900 text-lg">Bibliothèque de protocoles</h2>
         <button
           onClick={() => {
-            setForm(emptyForm());
+            setForm(readLocalStorage<FormState>(draftKeyFor(null)) ?? emptyForm());
             setAddOpen(true);
           }}
           className="text-sm bg-toec-green hover:bg-toec-green-dark text-white rounded-lg px-3 py-2 font-medium"

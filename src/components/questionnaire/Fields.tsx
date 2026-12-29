@@ -77,18 +77,22 @@ export function ScaleInput({
   label,
   value,
   onChange,
+  min = 0,
+  max = 10,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
+  min?: number;
+  max?: number;
 }) {
   return (
-    <Field label={`${label} (${value || 0}/10)`}>
+    <Field label={`${label} (${value || min}/${max})`}>
       <input
         type="range"
-        min={0}
-        max={10}
-        value={value || "0"}
+        min={min}
+        max={max}
+        value={value || String(min)}
         onChange={(e) => onChange(e.target.value)}
         className="w-full accent-toec-green"
       />

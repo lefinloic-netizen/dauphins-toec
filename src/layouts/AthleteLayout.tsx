@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 
 const tabs = [
   { to: "/mon-espace", label: "Ma fiche" },
+  { to: "/wellness", label: "Wellness" },
   { to: "/questionnaire", label: "Questionnaire" },
   { to: "/protocole", label: "Mon protocole" },
   { to: "/protocoles", label: "Protocoles" },

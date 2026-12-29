@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { calcAge } from "../../lib/age";
-import { formatFRDate } from "../../lib/dates";
+import { formatFRDate, addDays, toISODate } from "../../lib/dates";
 import { formatValue, unitForCategory } from "../../lib/units";
 import type { AthleteWithProfile, AthleteTagRow, RecordRow, PerformancePoint } from "../../types/views";
-import type { Exercise } from "../../types/database";
+import type { Exercise, WellnessLog } from "../../types/database";
 import PerfChart from "./PerfChart";
 import AddPerfModal from "./AddPerfModal";
 import QuestionnaireViewer from "./QuestionnaireViewer";
 import ProtocolModal from "./ProtocolModal";
+import WeeklyResponseRate from "../WeeklyResponseRate";
 
 const tagStyles: Record<string, string> = {
   fort: "bg-green-100 text-green-800",
@@ -45,6 +46,7 @@ export default function AthleteFiche({
   const [deleting, setDeleting] = useState(false);
   const [protocolOpen, setProtocolOpen] = useState(false);
   const [latestSelfWeight, setLatestSelfWeight] = useState<{ weight_kg: number; date: string } | null>(null);
+  const [wellnessLogs, setWellnessLogs] = useState<WellnessLog[]>([]);
 
   useEffect(() => {
     setBirthDate(athlete.birth_date ?? "");
@@ -53,6 +55,7 @@ export default function AthleteFiche({
     loadTags();
     loadRecords();
     loadLatestSelfWeight();
+    loadWellness();
   }, [athlete.id]);
 
   useEffect(() => {
@@ -80,6 +83,17 @@ export default function AthleteFiche({
       .limit(1)
       .maybeSingle();
     setLatestSelfWeight((data as { weight_kg: number; date: string } | null) ?? null);
+  }
+
+  async function loadWellness() {
+    const windowStart = toISODate(addDays(new Date(), -30));
+    const { data } = await supabase
+      .from("wellness_logs")
+      .select("*")
+      .eq("athlete_id", athlete.id)
+      .gte("date", windowStart)
+      .order("date");
+    setWellnessLogs((data as WellnessLog[]) ?? []);
   }
 
   async function loadRecords() {
@@ -205,6 +219,8 @@ export default function AthleteFiche({
         </div>
       </div>
 
+      <WeeklyResponseRate athleteId={athlete.id} groupIds={athlete.athlete_groups.map((ag) => ag.group.id)} />
+
       <div className="grid grid-cols-3 gap-3">
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">
@@ -305,6 +321,20 @@ export default function AthleteFiche({
           </div>
         ))}
       </div>
+
+      {wellnessLogs.length > 0 && (
+        <div>
+          <h3 className="text-sm font-semibold text-gray-700 mb-2">Wellness (30 derniers jours)</h3>
+          <PerfChart
+            points={wellnessLogs.map((w) => ({
+              id: w.id,
+              date: w.date,
+              value_kg: w.sleep_quality + w.energy + w.soreness + w.stress + w.mood + w.nutrition,
+            }))}
+            unit="pts"
+          />
+        </div>
+      )}
 
       <QuestionnaireViewer athleteId={athlete.id} />
 

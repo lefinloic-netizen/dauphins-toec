@@ -63,7 +63,7 @@ export default function Header() {
     <header className="bg-toec-green text-white px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2 font-semibold">
         <span className="text-xl">🐬</span>
-        <span>Dauphins du TOEC</span>
+        <span>SwimPulse</span>
       </div>
       <div className="text-sm capitalize opacity-90">{todayLabel}</div>
       <button

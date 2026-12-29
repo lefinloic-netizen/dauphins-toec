@@ -1,6 +1,6 @@
 import type { ExerciseCategory } from "../types/database";
 
-export type RecordUnit = "kg" | "cm" | "time";
+export type RecordUnit = "kg" | "cm" | "time" | "pts";
 
 export function unitForCategory(category: ExerciseCategory): RecordUnit {
   if (category === "natation") return "time";
@@ -28,5 +28,6 @@ export function formatTime(totalSeconds: number): string {
 export function formatValue(value: number, unit: RecordUnit): string {
   if (unit === "time") return formatTime(value);
   if (unit === "cm") return `${value} cm`;
+  if (unit === "pts") return `${value} pts`;
   return `${value} kg`;
 }

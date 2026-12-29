@@ -16,6 +16,7 @@ import Questionnaire from "./pages/Questionnaire";
 import Protocole from "./pages/Protocole";
 import AthleteHistorique from "./pages/AthleteHistorique";
 import ProtocolsLibrary from "./pages/ProtocolsLibrary";
+import Wellness from "./pages/Wellness";
 
 function AppRoutes() {
   const { needsPasswordSetup } = useAuth();
@@ -52,6 +53,7 @@ function AppRoutes() {
       >
         <Route path="/mon-espace" element={<AthleteHome />} />
         <Route path="/questionnaire" element={<Questionnaire />} />
+        <Route path="/wellness" element={<Wellness />} />
         <Route path="/protocole" element={<Protocole />} />
         <Route path="/mon-historique" element={<AthleteHistorique />} />
         <Route path="/protocoles" element={<ProtocolsLibrary />} />

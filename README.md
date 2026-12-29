@@ -1,6 +1,6 @@
-# Dauphins du TOEC — App
+# SwimPulse
 
-App de gestion d'effectif, programmation et suivi de performances pour le groupe de natation "Les Dauphins du TOEC".
+App de gestion d'effectif, programmation et suivi de performances pour un club de natation. Déploiement actuel : "Les Dauphins du TOEC".
 
 ## Stack
 
